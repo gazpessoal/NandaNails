@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nanda Nails | Promoção Gift Card</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root { --rosa:#e75480; --rosa-claro:#fde7ef; --texto:#3a2a31; }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(160deg, var(--rosa-claro), #fff);
+    color: var(--texto); padding: 16px;
+  }
+  .card {
+    background:#fff; max-width:440px; width:100%; text-align:center;
+    padding:36px 28px; border-radius:20px;
+    box-shadow:0 10px 40px rgba(231,84,128,.18);
+  }
+  .logo { font-size:14px; letter-spacing:3px; text-transform:uppercase; color:var(--rosa); font-weight:700; }
+  h1 { margin:10px 0 8px; font-size:28px; line-height:1.2; }
+  p { margin:8px 0; line-height:1.5; }
+  .restam { display:inline-block; margin:14px 0 20px; padding:6px 14px; background:var(--rosa-claro); color:var(--rosa); border-radius:999px; font-weight:600; font-size:14px; }
+  #botao { display:flex; justify-content:center; min-height:44px; }
+  #msg { margin-top:22px; padding:14px; border-radius:12px; display:none; font-weight:500; }
+  #msg.ok   { display:block; background:#e8f7ee; color:#1c6b3a; }
+  #msg.erro { display:block; background:#fdecec; color:#a02626; }
+  #msg.info { display:block; background:#fff6e0; color:#8a6100; }
+  small { color:#8b7a82; display:block; margin-top:20px; }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="logo">💅 Nanda Nails</div>
+  <h1>Os 3 primeiros ganham um Gift Card!</h1>
+  <p>Entre com sua conta Google para participar.</p>
+  <div class="restam" id="restam">Carregando…</div>
+  <div id="botao"></div>
+  <div id="msg"></div>
+  <small>Usamos seu e-mail Google apenas para entrar em contato com você caso ganhe.</small>
+</main>
+
+<script>
+  // ===== CONFIGURE AQUI =====
+  const GOOGLE_CLIENT_ID = "COLE_SEU_CLIENT_ID.apps.googleusercontent.com";
+  const APPS_SCRIPT_URL  = "683359843233-3k4antghdht78r7vq2girhdl2vgtnqgp.apps.googleusercontent.com";
+  // ==========================
+
+  const msg = document.getElementById("msg");
+  const restam = document.getElementById("restam");
+
+  function mostrar(tipo, texto) {
+    msg.className = tipo;
+    msg.textContent = texto;
+  }
+
+  function atualizarRestantes(n) {
+    if (n <= 0) {
+      restam.textContent = "Todos os gift cards já foram resgatados";
+    } else if (n === 1) {
+      restam.textContent = "Resta apenas 1 gift card!";
+    } else {
+      restam.textContent = "Restam " + n + " gift cards";
+    }
+  }
+
+  async function carregarStatus() {
+    try {
+      const r = await fetch(APPS_SCRIPT_URL);
+      const d = await r.json();
+      atualizarRestantes(d.restantes);
+    } catch (e) {
+      restam.textContent = "Promoção ativa";
+    }
+  }
+
+  async function aoEntrar(resposta) {
+    mostrar("info", "Verificando…");
+    try {
+      const r = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        // text/plain evita o pré-voo CORS, que o Apps Script não suporta
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ idToken: resposta.credential })
+      });
+      const d = await r.json();
+      if (typeof d.restantes === "number") atualizarRestantes(d.restantes);
+
+      if (d.status === "ganhou") {
+        mostrar("ok", "🎉 Parabéns" + (d.nome ? ", " + d.nome : "") + "! Você é o ganhador nº " + d.posicao +
+                      ". Entraremos em contato pelo e-mail " + d.email + " com seu gift card.");
+      } else if (d.status === "ja_participou") {
+        mostrar("ok", "Você já está na lista (ganhador nº " + d.posicao + "). Fique de olho no seu e-mail!");
+      } else if (d.status === "esgotado") {
+        mostrar("erro", "😢 Que pena! Os 3 gift cards já foram resgatados.");
+      } else {
+        mostrar("erro", d.mensagem || "Algo deu errado. Tente novamente.");
+      }
+    } catch (e) {
+      mostrar("erro", "Não foi possível conectar. Tente novamente em instantes.");
+    }
+  }
+
+  window.addEventListener("load", () => {
+    carregarStatus();
+    const iniciar = () => {
+      if (!window.google || !google.accounts) return setTimeout(iniciar, 100);
+      google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: aoEntrar });
+      google.accounts.id.renderButton(document.getElementById("botao"),
+        { theme: "outline", size: "large", text: "signin_with", locale: "pt-BR", shape: "pill" });
+    };
+    iniciar();
+  });
+</script>
+</body>
+</html>
